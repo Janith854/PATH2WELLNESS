@@ -1,4 +1,4 @@
-# 🏥 Path2Wellness HMS
+# 🏥 Path2Wellness  Hospital Management System
 
 <div align="center">
 
