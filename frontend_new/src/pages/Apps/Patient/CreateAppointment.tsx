@@ -218,7 +218,7 @@ const ModernAppointmentForm: React.FC = () => {
             setSubmitting(true);
             setError('');
 
-            const response = await fetch('http://localhost:3004/api/appointments', {
+            const response = await fetch('http://localhost:5000/api/appointments', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',

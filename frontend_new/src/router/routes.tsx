@@ -9,6 +9,7 @@ const Dashboard = lazy(() => import('../pages/Dashboard'));
 const DoctorDashboard = lazy(() => import('../pages/Apps/Doctors/Dashboard'));
 const PatientDashboard = lazy(() => import('../pages/Apps/Patient/Dashboard'));
 const LoginBoxed = lazy(() => import('../pages/Authentication/LoginBoxed'));
+const RegisterBoxed = lazy(() => import('../pages/Authentication/RegisterBoxed'));
 const ManagePatients = lazy(() => import('../pages/Apps/Admin/Patients/ManagePatients'));
 const MyAppointments = lazy(() => import('../pages/Apps/Admin/Patients/Appointments'));
 const AssignPatient = lazy(() => import('../pages/Apps/Admin/Patients/AssignPatient'));
@@ -62,6 +63,11 @@ const routes = [
     {
         path: '/auth/login',
         element: <LoginBoxed />,
+        layout: 'blank',
+    },
+    {
+        path: '/auth/register',
+        element: <RegisterBoxed />,
         layout: 'blank',
     },
 

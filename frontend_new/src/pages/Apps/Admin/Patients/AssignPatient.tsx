@@ -21,7 +21,7 @@ interface Doctor {
     assignedPatients?: Patient[];
 }
 
-const API_BASE = 'http://localhost:3004/api';
+const API_BASE = 'http://localhost:5000/api';
 
 const AssignPatient: React.FC = () => {
     const [patients, setPatients] = useState<Patient[]>([]);

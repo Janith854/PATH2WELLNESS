@@ -88,7 +88,7 @@ const MyAppointments: React.FC = () => {
 
             console.log('Fetching appointments for patient:', patientId);
 
-            const response = await fetch(`http://localhost:3004/api/appointments/patient/${patientId}`);
+            const response = await fetch(`http://localhost:5000/api/appointments/patient/${patientId}`);
 
             if (!response.ok) {
                 const errorText = await response.text();

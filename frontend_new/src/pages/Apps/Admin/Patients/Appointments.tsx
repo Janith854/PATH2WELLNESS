@@ -158,7 +158,7 @@ const AdminDashboard: React.FC = () => {
 
     const fetchAllAppointments = async (): Promise<void> => {
         try {
-            const response = await fetch('http://localhost:3004/api/appointments/all');
+            const response = await fetch('http://localhost:5000/api/appointments/all');
             console.log('Raw appointments data:', response);
             if (!response.ok) throw new Error('Failed to fetch appointments');
             const data: Appointment[] = await response.json();
@@ -171,7 +171,7 @@ const AdminDashboard: React.FC = () => {
 
     const fetchEmergencyAppointments = async (): Promise<void> => {
         try {
-            const response = await fetch('http://localhost:3004/api/appointments/emergency');
+            const response = await fetch('http://localhost:5000/api/appointments/emergency');
             if (!response.ok) return;
             const data: EmergencyResponse = await response.json();
             const active = data.appointments.filter((app) => app.status !== 'completed' && app.status !== 'cancelled');
@@ -442,7 +442,7 @@ const AdminDashboard: React.FC = () => {
                                                 onClick={async () => {
                                                     if (window.confirm(`Delete Dr. ${doctor.firstName} ${doctor.lastName}?`)) {
                                                         try {
-                                                            const response = await fetch(`http://localhost:3004/api/doctors/${doctor._id}`, { method: 'DELETE' });
+                                                            const response = await fetch(`http://localhost:5000/api/doctors/${doctor._id}`, { method: 'DELETE' });
                                                             if (!response.ok) throw new Error('Failed to delete doctor');
                                                             setDoctors(doctors.filter((d) => d._id !== doctor._id));
                                                             setSuccessMessage(`Dr. ${doctor.firstName} ${doctor.lastName} deleted successfully`);
@@ -541,7 +541,7 @@ const AdminDashboard: React.FC = () => {
                                                             onClick={async () => {
                                                                 if (window.confirm(`Delete appointment ${apt.queueNumber}?`)) {
                                                                     try {
-                                                                        const response = await fetch(`http://localhost:3004/api/appointments/${apt._id}`, { method: 'DELETE' });
+                                                                        const response = await fetch(`http://localhost:5000/api/appointments/${apt._id}`, { method: 'DELETE' });
                                                                         if (!response.ok) throw new Error('Failed to delete appointment');
                                                                         setAppointments(appointments.filter((a) => a._id !== apt._id));
                                                                         setSuccessMessage('Appointment deleted successfully');
@@ -643,7 +643,7 @@ const AdminDashboard: React.FC = () => {
                                                         try {
                                                             const patientAppointments = appointments.filter((a) => a.patientName === patient.name);
                                                             for (const apt of patientAppointments) {
-                                                                await fetch(`http://localhost:3004/api/appointments/${apt._id}`, { method: 'DELETE' });
+                                                                await fetch(`http://localhost:5000/api/appointments/${apt._id}`, { method: 'DELETE' });
                                                             }
                                                             setAppointments(appointments.filter((a) => a.patientName !== patient.name));
                                                             setSuccessMessage(`Patient ${patient.name} and all appointments deleted successfully`);
@@ -712,7 +712,7 @@ const AdminDashboard: React.FC = () => {
 
                                     try {
                                         if (isEditingDoctor) {
-                                            const response = await fetch(`http://localhost:3004/api/doctors/${currentDoctorId}`, {
+                                            const response = await fetch(`http://localhost:5000/api/doctors/${currentDoctorId}`, {
                                                 method: 'PUT',
                                                 headers: { 'Content-Type': 'application/json' },
                                                 body: JSON.stringify(doctorFormData),
@@ -722,7 +722,7 @@ const AdminDashboard: React.FC = () => {
                                             setDoctors(doctors.map((d) => (d._id === currentDoctorId ? data : d)));
                                             setSuccessMessage('Doctor updated successfully');
                                         } else {
-                                            const response = await fetch('http://localhost:3004/api/doctors/create-direct', {
+                                            const response = await fetch('http://localhost:5000/api/doctors/create-direct', {
                                                 method: 'POST',
                                                 headers: { 'Content-Type': 'application/json' },
                                                 body: JSON.stringify({ ...doctorFormData, password: 'default123' }),
@@ -850,7 +850,7 @@ const AdminDashboard: React.FC = () => {
                                     try {
                                         const patientAppointments = appointments.filter((a) => a.patientName === selectedPatient.name);
                                         for (const apt of patientAppointments) {
-                                            await fetch(`http://localhost:3004/api/appointments/${apt._id}`, {
+                                            await fetch(`http://localhost:5000/api/appointments/${apt._id}`, {
                                                 method: 'PUT',
                                                 headers: { 'Content-Type': 'application/json' },
                                                 body: JSON.stringify({
@@ -974,7 +974,7 @@ const AdminDashboard: React.FC = () => {
                                 <button
                                     onClick={async () => {
                                         try {
-                                            const response = await fetch(`http://localhost:3004/api/appointments/${selectedAppointment._id}`, {
+                                            const response = await fetch(`http://localhost:5000/api/appointments/${selectedAppointment._id}`, {
                                                 method: 'PUT',
                                                 headers: { 'Content-Type': 'application/json' },
                                                 body: JSON.stringify({ status: appointmentStatus }),

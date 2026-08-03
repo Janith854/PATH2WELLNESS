@@ -1,7 +1,28 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FaAmbulance, FaSpinner, FaCheckCircle, FaClock, FaUserMd, FaExclamationTriangle, FaTruck, FaMapMarkerAlt, FaPhone, FaHeartbeat, FaStar, FaUsers, FaBolt } from 'react-icons/fa';
+import { FaAmbulance, FaSpinner, FaCheckCircle, FaClock, FaUserMd, FaExclamationTriangle, FaTruck, FaMapMarkerAlt, FaPhone, FaHeartbeat, FaStar, FaUsers, FaBolt, FaLocationArrow, FaMap, FaCrosshairs } from 'react-icons/fa';
 import { getAllDoctors } from '../../../services/adminDoctor.service';
+import { MapContainer, TileLayer, Marker, useMapEvents, useMap } from 'react-leaflet';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+
+// Fix Leaflet default marker icon in Vite/webpack bundlers
+delete (L.Icon.Default.prototype as any)._getIconUrl;
+L.Icon.Default.mergeOptions({
+    iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
+    iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
+    shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+});
+
+// Custom red marker icon for the pickup location
+const redIcon = new L.Icon({
+    iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
+    shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
+    iconSize: [25, 41],
+    iconAnchor: [12, 41],
+    popupAnchor: [1, -34],
+    shadowSize: [41, 41],
+});
 
 // Type definitions
 interface Doctor {
@@ -43,6 +64,41 @@ interface Specialization {
     icon: string;
 }
 
+// ─── Live Map Sub-components ─────────────────────────────────────────────────
+
+interface LatLng { lat: number; lng: number; }
+
+/** Moves the map view when the center changes */
+const MapRecenter: React.FC<{ position: LatLng }> = ({ position }) => {
+    const map = useMap();
+    useEffect(() => { map.flyTo([position.lat, position.lng], 16, { duration: 1.2 }); }, [position, map]);
+    return null;
+};
+
+/** Handles click-to-place and drag events on the map */
+const DraggableMarker: React.FC<{ position: LatLng; onMove: (pos: LatLng) => void }> = ({ position, onMove }) => {
+    const markerRef = useRef<L.Marker>(null);
+    useMapEvents({
+        click(e) { onMove({ lat: e.latlng.lat, lng: e.latlng.lng }); },
+    });
+    return (
+        <Marker
+            draggable
+            position={[position.lat, position.lng]}
+            icon={redIcon}
+            ref={markerRef}
+            eventHandlers={{
+                dragend() {
+                    const m = markerRef.current;
+                    if (m) { const ll = m.getLatLng(); onMove({ lat: ll.lat, lng: ll.lng }); }
+                },
+            }}
+        />
+    );
+};
+
+// ─── Main Component ───────────────────────────────────────────────────────────
+
 const EmergencyAppointment: React.FC = () => {
     const navigate = useNavigate();
 
@@ -62,6 +118,13 @@ const EmergencyAppointment: React.FC = () => {
     const [countdown, setCountdown] = useState<number | null>(null);
     const [availableDoctors, setAvailableDoctors] = useState<Doctor[]>([]);
     const [loadingDoctors, setLoadingDoctors] = useState<boolean>(false);
+
+    // Live map state
+    const [mapPosition, setMapPosition] = useState<LatLng>({ lat: 7.8731, lng: 80.7718 }); // Sri Lanka center
+    const [isLocating, setIsLocating] = useState<boolean>(false);
+    const [locationError, setLocationError] = useState<string>('');
+    const [showMap, setShowMap] = useState<boolean>(false);
+    const [mapReady, setMapReady] = useState<boolean>(false);
 
     const specializations: Specialization[] = [
         { value: 'any', label: '⚡ Any Available Doctor (Fastest)', icon: '🏥' },
@@ -92,6 +155,56 @@ const EmergencyAppointment: React.FC = () => {
         fetchAvailableDoctors();
     }, [formData.specialization]);
 
+    // ─── Reverse geocode coords → human-readable address via Nominatim ─────────
+    const reverseGeocode = useCallback(async (lat: number, lng: number) => {
+        try {
+            const res = await fetch(
+                `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`,
+                { headers: { 'Accept-Language': 'en' } }
+            );
+            const data = await res.json();
+            if (data?.display_name) {
+                setFormData(prev => ({ ...prev, pickupLocation: data.display_name }));
+            }
+        } catch {
+            // fallback: show raw coords
+            setFormData(prev => ({ ...prev, pickupLocation: `${lat.toFixed(6)}, ${lng.toFixed(6)}` }));
+        }
+    }, []);
+
+    // ─── Handle map marker move ───────────────────────────────────────────────
+    const handleMarkerMove = useCallback((pos: LatLng) => {
+        setMapPosition(pos);
+        reverseGeocode(pos.lat, pos.lng);
+    }, [reverseGeocode]);
+
+    // ─── GPS: Use My Location ─────────────────────────────────────────────────
+    const handleUseMyLocation = () => {
+        setLocationError('');
+        if (!navigator.geolocation) {
+            setLocationError('Geolocation is not supported by your browser.');
+            return;
+        }
+        setIsLocating(true);
+        setShowMap(true);
+        navigator.geolocation.getCurrentPosition(
+            (position) => {
+                const { latitude, longitude } = position.coords;
+                const newPos = { lat: latitude, lng: longitude };
+                setMapPosition(newPos);
+                reverseGeocode(latitude, longitude);
+                setIsLocating(false);
+            },
+            (err) => {
+                setIsLocating(false);
+                if (err.code === 1) setLocationError('Location access denied. Please allow location access or enter address manually.');
+                else if (err.code === 2) setLocationError('Location unavailable. Please enter address manually.');
+                else setLocationError('Could not get location. Please enter address manually.');
+            },
+            { enableHighAccuracy: true, timeout: 10000 }
+        );
+    };
+
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>): void => {
         const { name, value, type } = e.target;
 
@@ -116,7 +229,7 @@ const EmergencyAppointment: React.FC = () => {
             setLoading(true);
             setError('');
 
-            const response = await fetch('http://localhost:3004/api/appointments/emergency', {
+            const response = await fetch('http://localhost:5000/api/appointments/emergency', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -449,18 +562,85 @@ const EmergencyAppointment: React.FC = () => {
                                             <label className="block text-gray-800 font-bold mb-3 text-lg">
                                                 Pickup Location <span className="text-red-500">*</span>
                                             </label>
-                                            <div className="relative">
-                                                <FaMapMarkerAlt className="absolute left-5 top-5 text-red-600 text-xl" />
-                                                <input
-                                                    type="text"
-                                                    name="pickupLocation"
-                                                    value={formData.pickupLocation}
-                                                    onChange={handleChange}
-                                                    className="w-full pl-14 pr-6 py-4 border-2 border-red-300 rounded-2xl focus:ring-4 focus:ring-red-100 focus:border-red-500 outline-none text-lg font-medium transition-all"
-                                                    required={formData.ambulanceRequested}
-                                                    placeholder="Enter your current address"
-                                                />
+
+                                            {/* Address input with GPS button */}
+                                            <div className="relative flex gap-3 items-start">
+                                                <div className="relative flex-1">
+                                                    <FaMapMarkerAlt className="absolute left-5 top-5 text-red-600 text-xl z-10" />
+                                                    <input
+                                                        type="text"
+                                                        name="pickupLocation"
+                                                        value={formData.pickupLocation}
+                                                        onChange={handleChange}
+                                                        className="w-full pl-14 pr-6 py-4 border-2 border-red-300 rounded-2xl focus:ring-4 focus:ring-red-100 focus:border-red-500 outline-none text-lg font-medium transition-all"
+                                                        required={formData.ambulanceRequested}
+                                                        placeholder="Enter your address or use GPS"
+                                                    />
+                                                </div>
+                                                {/* GPS Button */}
+                                                <button
+                                                    type="button"
+                                                    onClick={handleUseMyLocation}
+                                                    disabled={isLocating}
+                                                    title="Detect my location"
+                                                    className="flex items-center gap-2 px-5 py-4 bg-gradient-to-r from-red-500 to-red-700 text-white rounded-2xl font-bold text-sm hover:from-red-600 hover:to-red-800 transition-all shadow-lg disabled:opacity-60 whitespace-nowrap"
+                                                >
+                                                    {isLocating ? (
+                                                        <><FaSpinner className="animate-spin text-lg" /> Locating...</>
+                                                    ) : (
+                                                        <><FaCrosshairs className="text-lg" /> Use My Location</>
+                                                    )}
+                                                </button>
+                                                {/* Toggle Map Button */}
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setShowMap(v => !v)}
+                                                    title="Toggle live map"
+                                                    className="flex items-center gap-2 px-5 py-4 bg-gradient-to-r from-blue-500 to-blue-700 text-white rounded-2xl font-bold text-sm hover:from-blue-600 hover:to-blue-800 transition-all shadow-lg whitespace-nowrap"
+                                                >
+                                                    <FaMap className="text-lg" />
+                                                    {showMap ? 'Hide Map' : 'Show Map'}
+                                                </button>
                                             </div>
+
+                                            {/* Location error */}
+                                            {locationError && (
+                                                <p className="text-sm text-orange-600 mt-2 font-medium flex items-start gap-2 bg-orange-50 p-3 rounded-xl">
+                                                    <FaExclamationTriangle className="mt-0.5 shrink-0" />
+                                                    {locationError}
+                                                </p>
+                                            )}
+
+                                            {/* ─── Live Interactive Map ─── */}
+                                            {showMap && (
+                                                <div className="mt-4 rounded-2xl overflow-hidden border-2 border-red-300 shadow-xl" style={{ height: '320px' }}>
+                                                    {/* Map Header */}
+                                                    <div className="bg-gradient-to-r from-red-600 to-red-700 text-white px-5 py-3 flex items-center justify-between">
+                                                        <div className="flex items-center gap-2 font-bold text-sm">
+                                                            <FaLocationArrow className="animate-pulse" />
+                                                            Live Map — Click or drag the pin to set pickup location
+                                                        </div>
+                                                        <span className="text-xs bg-white/20 px-3 py-1 rounded-full font-medium">
+                                                            {mapPosition.lat.toFixed(5)}, {mapPosition.lng.toFixed(5)}
+                                                        </span>
+                                                    </div>
+
+                                                    <MapContainer
+                                                        center={[mapPosition.lat, mapPosition.lng]}
+                                                        zoom={15}
+                                                        style={{ height: 'calc(100% - 44px)', width: '100%' }}
+                                                        whenReady={() => setMapReady(true)}
+                                                    >
+                                                        <TileLayer
+                                                            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                                                            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                                                        />
+                                                        <MapRecenter position={mapPosition} />
+                                                        <DraggableMarker position={mapPosition} onMove={handleMarkerMove} />
+                                                    </MapContainer>
+                                                </div>
+                                            )}
+
                                             <p className="text-sm text-red-600 mt-3 font-bold flex items-center">
                                                 <FaClock className="mr-2" />
                                                 Estimated ambulance arrival: 10-15 minutes

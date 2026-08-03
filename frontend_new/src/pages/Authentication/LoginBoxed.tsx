@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import { Eye, EyeOff, Mail, Lock, ChevronDown, Globe, Zap, SquareActivity } from 'lucide-react';
 import { login } from '../../services/auth.service';
@@ -179,7 +179,10 @@ const LoginBoxed = () => {
                     {/* Sign Up Link */}
                     <div className="mt-8 text-center">
                         <p className="text-blue-100">
-                            Don't have an account? <button className="font-semibold text-white hover:text-blue-100 transition-colors duration-200">Signup</button>
+                            Don't have an account?{' '}
+                            <Link to="/auth/register" className="font-semibold text-white hover:text-blue-200 transition-colors duration-200 underline">
+                                Signup
+                            </Link>
                         </p>
                     </div>
                 </div>

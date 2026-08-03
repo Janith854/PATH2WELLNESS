@@ -1,6 +1,6 @@
 import api from './api'; //  use preconfigured Axios instance
 
-const BASE_URL = '/patients'; // api already has baseURL: http://localhost:3004/api
+const BASE_URL = '/patients'; // api already has baseURL: http://localhost:5000/api
 
 //  Get all patients
 export const getAllPatients = async () => {

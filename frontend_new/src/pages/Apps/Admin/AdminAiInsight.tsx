@@ -20,7 +20,7 @@ const AdminAiInsight: React.FC = () => {
     useEffect(() => {
         const fetchSuggestion = async () => {
             try {
-                const response = await fetch('http://localhost:3004/api/ai-insight/');
+                const response = await fetch('http://localhost:5000/api/ai-insight/');
                 if (!response.ok) throw new Error('Failed to fetch');
                 const data = await response.json();
                 setInsightData(data);
